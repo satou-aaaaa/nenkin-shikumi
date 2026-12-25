@@ -8,6 +8,7 @@ import { createRequire } from "node:module";
 import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import crypto from "node:crypto";
 import { checkTransfer } from "./transfer-check.mjs";
 import { checkSwStall } from "./sw-check.mjs";
 import { checkDepth } from "./depth-check.mjs";
@@ -110,6 +111,12 @@ const MJ = { m_gaku: "学生納付特例", m_men: "免除・納付猶予", m_san
     const mx = Math.max(...Object.values(cnt)) / n;
     const oldDaily = (d) => { const R = G.rng(G.seedOf("day:" + d)), e = G.pickN(R, G.kindsOf(0, d), 2), nn = G.pickN(R, G.kindsOf(1, d), 2), h = G.pickN(R, G.kindsOf(2, d), 1); return [e[0], e[1], nn[0], h[0], nn[1]].map((id, i) => `${id}|${d}:d${i}`); };
     check(`今日の5問：2027年の365日で、答えの号がいちばん多いものが ${(mx * 100).toFixed(0)}%（45% 以下）・2026-12-26 までは元の選び方のまま`, mx <= 0.45 && Array.from({ length: 40 }, (_, i) => dOf("2026-11-17", i)).filter((d) => d <= "2026-12-26").every((d) => JSON.stringify(G.dailyTags(d)) === JSON.stringify(oldDaily(d))), JSON.stringify(cnt));
+  }
+  { // 2026-12-28 から上級の答えの号がかたよらない（第1号51%・第2号42%・第3号7%だった。第3号の種類はひねりに1つしか無いので、前の日と重ならない範囲で出す）。12-27 までは元のまま
+    const dOf = (b, i) => new Date(Date.parse(b) + i * 864e5).toISOString().slice(0, 10), cnt = { 1: 0, 2: 0, 3: 0 }; let n = 0, rep = 0, prev = null;
+    for (let i = 0; i < 365; i++) { const ks = G.hardTags(dOf("2027-01-01", i)); for (const t of ks) { cnt[G.make(t).go]++; n++; } const k2 = ks.map((t) => t.split("|")[0]); if (prev && k2.some((k) => prev.includes(k))) rep++; prev = k2; }
+    const mx = Math.max(...Object.values(cnt)) / n, past = Array.from({ length: 41 }, (_, i) => dOf("2026-11-17", i)).filter((d) => d < "2026-12-28").map((d) => d + G.hardTags(d).join()).join("\n");
+    check(`上級：2027年の365日で、答えの号がいちばん多いものが ${(mx * 100).toFixed(0)}%（46% 以下）・第3号 ${(cnt[3] / n * 100).toFixed(0)}%（10% 以上）・前の日と同じ種類が出た日 ${rep}・2026-12-27 までは元のまま`, mx <= 0.46 && cnt[3] / n >= 0.10 && rep === 0 && crypto.createHash("sha1").update(past).digest("hex") === "e7ec457540480a7e72ee7bc8e800e7c5bbdf540a", JSON.stringify(cnt));
   }
   const P0 = G.make(G.dailyTags("2026-11-17")[0]);
   check("第1回（2026-11-17）の1問目が作ったときのまま（並べ替え・削除で過去の日の問題を変えない）", `${P0.kind}:${P0.v}` === PIN, `${P0.kind}:${P0.v}`);
@@ -530,6 +537,11 @@ try {
     const back = await q.evaluate(() => { const r = __nk.load().runs.e; return r ? r.id : null; });
     await q.evaluate(() => { Storage.prototype.setItem = window.__origSet; __nk.save(() => {}); });
     check("保存に失敗したまま「ここで降りる」を押しても、終えた回が「とことんの続き」に戻らない", back === null && (await q.evaluate(() => __nk.load().runs.e)) === null, `${eid} → ${back}`); }
+  await q.close(); }
+{ const q = await newPage(); await closeHow(q); // 練習の「むずかしさ」えらび：答えの号を先にえらぶので、種類の多い号に寄らない（やさしいは第1号4・第2号2・第3号1種類だった）
+  const r = await q.evaluate(() => { const cnt = { 1: 0, 2: 0, 3: 0 }; let n = 0, same = 0; for (let i = 0; i < 600; i++) { const t = __nk.randomTags(__nk.idsOf([0]), 5, "q" + i, new Set(), null, true); for (const x of t) { cnt[__nk.G.make(x).go]++; n++; } } for (let i = 0; i < 60; i++) { const t = __nk.randomTags(__nk.idsOf([0]), 5, "r" + i, new Set(), null, true).map((x) => x.split("|")[0]); same += t.some((x, j) => j && x === t[j - 1]) ? 1 : 0; } return { cnt, n, same }; });
+  const mx = Math.max(...Object.values(r.cnt)) / r.n;
+  check(`練習（やさしい）：答えの号がいちばん多いものが ${(mx * 100).toFixed(0)}%（40% 以下）・同じ種類が続かない`, mx <= 0.40 && r.same === 0, JSON.stringify(r));
   await q.close(); }
 { const q = await newPage(); await closeHow(q);
   await q.evaluate(() => { localStorage.setItem("nenkin-v1", JSON.stringify({ v: 1, tut: true, days: {}, hdays: {}, adays: {}, dex: { constructor: 1, toString: 2, jiei: 1 }, runs: {}, kofi: {}, ach: {}, ebest: 0 })); }); await q.reload(); await q.waitForTimeout(150);

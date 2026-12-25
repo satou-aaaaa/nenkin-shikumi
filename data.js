@@ -245,13 +245,28 @@
     const score = (x) => (p1.includes(x) ? 2 : 0) + (p2.includes(x) ? 1 : 0); // 前の日に出た種類を最後に・前の2日前の種類をその手前に
     return shuffle(R, kindsOf(2, date).filter((x) => x !== dh)).sort((a, b) => score(a) - score(b)).slice(0, 3);
   }
+  // 2026-12-28 から：上級の答えの号がかたよらない（第1号51%・第2号42%・第3号7%だった）。前の日・前の2日に出た種類を後回しにするのは今までどおり、
+  // そのうえで同じ重さの中では、まだ出ていない号の種類を先に選ぶ（過去の日は元のまま）
+  const HARD_GO_FROM = "2026-12-28", goOf = (x) => KINDS.find((k) => k.id === x).go;
+  function hardKindsGo(date, p1, p2) {
+    const dh = dailyTags(date)[3].split("|")[0], R = rng(seedOf("hard3:" + date));
+    const score = (x) => (p1.includes(x) ? 2 : 0) + (p2.includes(x) ? 1 : 0), out = [], used = [];
+    let pool = shuffle(R, kindsOf(2, date).filter((x) => x !== dh));
+    for (let i = 0; i < 3 && pool.length; i++) {
+      const ok = pool.filter((x) => !p1.includes(x)), base = ok.length ? ok : pool, m = Math.min(...base.map(score)); // 前の日の種類は、ほかに選べるかぎり選ばない
+      const tier = base.filter((x) => score(x) <= m + 1), fresh = tier.filter((x) => !used.includes(goOf(x)));
+      const cnt = (g) => tier.filter((x) => goOf(x) === g).length, gs = [...new Set(fresh.map(goOf))].sort((a, b) => cnt(a) - cnt(b)), c = fresh.length ? fresh.filter((x) => goOf(x) === gs[0]) : tier, id = c[ri(R, 0, c.length - 1)]; // 号が全部そろったあとは、種類を等しく選ぶ
+      out.push(id); used.push(goOf(id)); pool = pool.filter((x) => x !== id);
+    }
+    return out;
+  }
   function hardKinds(date) {
     if (date < HARD_SPREAD_FROM) return hardKindsOld(date);
     if (hardMemo.has(date)) return hardMemo.get(date);
     let p2 = hardKindsOld(shiftDay(HARD_SPREAD_FROM, -2)), p1 = hardKindsOld(shiftDay(HARD_SPREAD_FROM, -1));
     for (let d = HARD_SPREAD_FROM; d <= date; d = shiftDay(d, 1)) {
       let k = hardMemo.get(d);
-      if (!k) { k = hardKindsNew(d, p1, p2); hardMemo.set(d, k); }
+      if (!k) { k = d >= HARD_GO_FROM ? hardKindsGo(d, p1, p2) : hardKindsNew(d, p1, p2); hardMemo.set(d, k); }
       p2 = p1; p1 = k;
     }
     return hardMemo.get(date);
@@ -260,6 +275,6 @@
     return hardKinds(date).map((id, i) => `${id}|${date}:h${i}`);
   }
 
-  const NENKIN = { KINDS, BY, GROUPS, ASK, GO, BY_GO, NAMES, LV, SRC, kindsOf, seedOf, rng, make, keyOf, dailyTags, hardTags, pickN };
+  const NENKIN = { KINDS, BY, GROUPS, ASK, GO, BY_GO, NAMES, LV, SRC, kindsOf, seedOf, rng, make, keyOf, dailyTags, hardTags, pickN, goOf };
   if (typeof module !== "undefined" && module.exports) module.exports = NENKIN; else root.NENKIN = NENKIN;
 })(typeof self !== "undefined" ? self : this);
