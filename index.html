@@ -1591,12 +1591,16 @@ const tipOf = (k) => TIPS[((dayNo(k) - 1) % TIPS.length + TIPS.length) % TIPS.le
 const ERAMP = [[[0], 6], [[1], 14], [[1, 2], 40]];
 const rid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const idsOf = (lvs) => lvs.flatMap((l) => G.kindsOf(l));
-function randomTags(ids, n, salt, seen, prev) {
-  const out = [];
+const rnd = (n) => Math.floor(Math.random() * n);
+// 練習：答えの号（第1・2・3号）を先にえらんでから種類をえらぶ（種類の数で第1号に寄らない）。bal は練習の「むずかしさ」えらびだけ
+function randomTags(ids, n, salt, seen, prev, bal) {
+  const out = [], gos = [...new Set(ids.map((x) => G.goOf(x)))];
   for (let i = 0; i < n; i++) {
     let tag = null;
     for (let t = 0; t < 60 && !tag; t++) {
-      const id = ids[Math.floor(Math.random() * ids.length)]; if (ids.length > 1 && id === prev) continue;
+      let id;
+      if (bal) { const g = gos[rnd(gos.length)], c = ids.filter((x) => G.goOf(x) === g); id = c[rnd(c.length)]; } else id = ids[rnd(ids.length)];
+      if (ids.length > 1 && id === prev) continue;
       const cand = `${id}|${salt}:${i}:${t}`, k = G.keyOf(G.make(cand)); if (seen.has(k)) continue;
       seen.add(k); tag = cand; prev = id;
     }
@@ -1799,7 +1803,7 @@ function startRun(mode, opt) {
     let list;
     if (mode === "d" || mode === "h") list = listOf(mode, k);
     else if (typeof opt === "string") list = randomTags([opt], 5, rid(), new Set(), null);
-    else list = randomTags(idsOf([opt]), 5, rid(), new Set(), null);
+    else list = randomTags(idsOf([opt]), 5, rid(), new Set(), null, true);
     s.runs[mode] = { mode, date: k, list, res: [], cur: null, id: rid(), a0: achGot(s) };
   });
   if (ng === "r") { toast("今日の復習はありません"); return home(); }
