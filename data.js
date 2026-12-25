@@ -214,8 +214,20 @@
   const keyOf = (P) => `${P.kind}:${P.v}`;
 
   // 今日の5問：やさしい → やさしい → ふつう → ひねり → まとめ（ふつう）。種類は重ねない（game-dev.md 決まり22）
+  // 2026-12-27 から：今日の5問の答えが第1号に寄りすぎていた（種類が第1号の答えに多く、1番目が64%）。
+  // 難しさごとに、答えの号（第1・2・3号）がちがう種類を先に選ぶ（並びの固定・問題の中身は変えない。過去の日は元のまま）
+  const GO_FROM = "2026-12-27";
+  function pickGo(R, ids, n) {
+    const out = [], goOf = (x) => KINDS.find((k) => k.id === x).go; let pool = ids.slice();
+    for (let i = 0; i < n; i++) {
+      const used = out.map(goOf), gs = [...new Set(pool.map(goOf))], fresh = gs.filter((g) => !used.includes(g)), cand = fresh.length ? fresh : gs;
+      const g = cand[ri(R, 0, cand.length - 1)], c = pool.filter((x) => goOf(x) === g), id = c[ri(R, 0, c.length - 1)];
+      out.push(id); pool = pool.filter((x) => x !== id);
+    }
+    return out;
+  }
   function dailyTags(date) {
-    const R = rng(seedOf("day:" + date)), e = pickN(R, kindsOf(0, date), 2), n = pickN(R, kindsOf(1, date), 2), h = pickN(R, kindsOf(2, date), 1);
+    const R = rng(seedOf("day:" + date)), pk = date >= GO_FROM ? pickGo : pickN, e = pk(R, kindsOf(0, date), 2), n = pk(R, kindsOf(1, date), 2), h = pk(R, kindsOf(2, date), 1);
     return [e[0], e[1], n[0], h[0], n[1]].map((id, i) => `${id}|${date}:d${i}`);
   }
   // 上級の3問（むずかしいだけ・今日の5問のむずかしいとは別の種類）。

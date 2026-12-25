@@ -104,6 +104,13 @@ const MJ = { m_gaku: "学生納付特例", m_men: "免除・納付猶予", m_san
     const after = snap(days), same = before.split("\n").slice(0, 200).join() === after.split("\n").slice(0, 200).join();
     G.KINDS.splice(-3, 3);
     check("種類を足した日（from）より前の今日の5問・上級は、足しても変わらない", same && snap(days) === before); }
+  { // 2026-12-27 から今日の5問の答えの号（第1・2・3号）がかたよらない（それまでは第1号が64%で、いつも1番目を選ぶだけで当たった）。12-26 までは元の選び方のまま
+    const dOf = (b, i) => new Date(Date.parse(b) + i * 864e5).toISOString().slice(0, 10), cnt = { 1: 0, 2: 0, 3: 0 }; let n = 0;
+    for (let i = 0; i < 365; i++) for (const t of G.dailyTags(dOf("2027-01-01", i))) { cnt[G.make(t).go]++; n++; }
+    const mx = Math.max(...Object.values(cnt)) / n;
+    const oldDaily = (d) => { const R = G.rng(G.seedOf("day:" + d)), e = G.pickN(R, G.kindsOf(0, d), 2), nn = G.pickN(R, G.kindsOf(1, d), 2), h = G.pickN(R, G.kindsOf(2, d), 1); return [e[0], e[1], nn[0], h[0], nn[1]].map((id, i) => `${id}|${d}:d${i}`); };
+    check(`今日の5問：2027年の365日で、答えの号がいちばん多いものが ${(mx * 100).toFixed(0)}%（45% 以下）・2026-12-26 までは元の選び方のまま`, mx <= 0.45 && Array.from({ length: 40 }, (_, i) => dOf("2026-11-17", i)).filter((d) => d <= "2026-12-26").every((d) => JSON.stringify(G.dailyTags(d)) === JSON.stringify(oldDaily(d))), JSON.stringify(cnt));
+  }
   const P0 = G.make(G.dailyTags("2026-11-17")[0]);
   check("第1回（2026-11-17）の1問目が作ったときのまま（並べ替え・削除で過去の日の問題を変えない）", `${P0.kind}:${P0.v}` === PIN, `${P0.kind}:${P0.v}`);
 }
